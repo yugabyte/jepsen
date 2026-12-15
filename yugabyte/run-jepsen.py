@@ -141,6 +141,18 @@ TEST_PER_VERSION = [
         ]
     },
     {
+        # Follower reads for every read-only txn (YQ-4942). SET LOCAL
+        # yb_read_from_followers inside a txn block needs #20482: in every
+        # 2.25+ build and every 2024.2 build, not in 2024.1.
+        "start_version": "2.25.0.0-b1",
+        "start_version_stable": "2024.2.0.0-b1",
+        "tests": [
+            "ysql/rc.follower.append",
+            "ysql/si.follower.append",
+            "ysql/sz.follower.append",
+        ]
+    },
+    {
         # Enrichment workloads (rc/si focus, plus a couple of anomaly tests that
         # only bite at their native isolation level):
         #   wr        - Elle write-read register (complements list-append)
@@ -621,9 +633,10 @@ def main():
             test_start_time_sec = time.time()
             if '/set' in test:
                 test_run_time_limit_no_analysis_sec = SINGLE_TEST_RUN_TIME_FOR_SET_TEST if args.test_time_sec == 0 else args.test_time_sec
-            elif '/rc.' in test and ('append' in test or '.wr' in test):
+            elif ('/rc.' in test and ('append' in test or '.wr' in test)) or '.follower.' in test:
                 # rc.wr is an Elle cycle workload like rc.append; give it the
                 # same longer analysis budget so cycle search isn't cut short.
+                # Follower-read variants use it to fit the nightly time cap.
                 test_run_time_limit_no_analysis_sec = SINGLE_TEST_RUN_TIME_FOR_RC_APPEND_TEST if args.test_time_sec == 0 else args.test_time_sec
             else:
                 test_run_time_limit_no_analysis_sec = SINGLE_TEST_RUN_TIME if args.test_time_sec == 0 else args.test_time_sec

@@ -8,6 +8,7 @@
             [clojure.java.jdbc :as j]
             [clojure.tools.logging :refer [info]]
             [jepsen.random :as random]
+            [yugabyte.append :as append]
             [yugabyte.auto :as a]
             [yugabyte.ysql.client :as c]))
 
@@ -191,6 +192,19 @@
     (random/nth [:optimistic :pessimistic])
     locking))
 
+(defn follower-read!
+  "Executes a read-only txn with its reads served by followers (YQ-4942).
+  YugabyteDB reads from followers only in READ ONLY transactions, and both
+  settings must precede the txn's first query. Locking is :optimistic because
+  a read-only txn rejects SELECT ... FOR UPDATE / FOR SHARE."
+  [geo-partitioning isolation conn test txn]
+  (let [staleness-ms (random/nth [1000 2000 5000])]
+    (info "Follower read, staleness" staleness-ms "ms")
+    (j/with-db-transaction [c conn {:isolation isolation :read-only? true}]
+      (c/execute! c [(str "SET LOCAL yb_follower_read_staleness_ms = " staleness-ms)])
+      (c/execute! c ["SET LOCAL yb_read_from_followers = true"])
+      (mapv (partial mop! geo-partitioning :optimistic c test) txn))))
+
 (defrecord InternalClient [isolation locking geo-partitioning]
   c/YSQLYbClient
 
@@ -220,9 +234,15 @@
     (let [txn (:value op)
           use-txn? (< 1 (count txn))
           resolved-locking (resolve-locking locking)
-          txn' (if use-txn?
+          txn' (cond
+                 (and (:follower-reads? test) (append/read-only-txn? txn))
+                 (follower-read! geo-partitioning isolation c test txn)
+
+                 use-txn?
                  (j/with-db-transaction [c c {:isolation isolation}]
                                         (mapv (partial mop! geo-partitioning resolved-locking c test) txn))
+
+                 :else
                  (mapv (partial mop! geo-partitioning resolved-locking c test) txn))]
       (assoc op :type :ok, :value txn'))))
 

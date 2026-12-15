@@ -127,14 +127,18 @@
          :sz.multi-key-acid  (with-client multi-key-acid/workload (yugabyte.ysql.multi-key-acid/->YSQLMultiKeyAcidClient))
          :sz.geo.append      (with-client append/workload-serializable (ysql.append/->Client :serializable (or (:locking opts) :mixed) :geo))
          :sz.append          (with-client append/workload-serializable (ysql.append/->Client :serializable (or (:locking opts) :mixed) :no-geo))
+         ; Follower reads for every read-only txn (YQ-4942)
+         :sz.follower.append (with-client append/workload-serializable-follower (ysql.append/->Client :serializable (or (:locking opts) :mixed) :no-geo))
          :sz.append-table    (with-client append/workload-serializable-table (ysql.append-table/->Client :serializable))
          :sz.default-value   (with-client default-value/workload (ysql.default-value/->Client))
          :rc.geo.append      (with-client append/workload-rc (ysql.append/->Client :read-committed (or (:locking opts) :mixed) :geo))
          :rc.append          (with-client append/workload-rc (ysql.append/->Client :read-committed (or (:locking opts) :mixed) :no-geo))
+         :rc.follower.append (with-client append/workload-rc-follower (ysql.append/->Client :read-committed (or (:locking opts) :mixed) :no-geo))
          ; See https://docs.yugabyte.com/latest/architecture/transactions/isolation-levels/
          ; :snapshot-isolation maps to :repeatable_read SQL
          :si.geo.append      (with-client append/workload-si (ysql.append/->Client :repeatable-read (or (:locking opts) :mixed) :geo))
          :si.append          (with-client append/workload-si (ysql.append/->Client :repeatable-read (or (:locking opts) :mixed) :no-geo))
+         :si.follower.append (with-client append/workload-si-follower (ysql.append/->Client :repeatable-read (or (:locking opts) :mixed) :no-geo))
          :si.bank            (with-client bank/workload-allow-neg (yugabyte.ysql.bank/->YSQLBankClient true :repeatable-read))
          :si.bank-multitable (with-client bank/workload-allow-neg (yugabyte.ysql.bank/->YSQLBankClient true :repeatable-read))
          :si.bank-contention (with-client bank-improved/workload-contention-keys (yugabyte.ysql.bank-improved/->YSQLBankContentionClient :repeatable-read))
