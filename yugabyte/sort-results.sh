@@ -49,6 +49,11 @@ find $STORE_DIR -name "jepsen.log" -printf "%T+\t%p\n" | sort | cut -f2 |
     else
       category="unknown"
     fi
+    # EXPERIMENT ONLY (YQ-4942 S7): archive clean follower-read runs. The
+    # pipeline excludes results-sorted/ok/** from its artifacts.
+    if [[ "$category" == "ok" && "$rel_dir_path" == *".follower."* ]]; then
+      category="ok-follower"
+    fi
     dest_dir="$SORTED_DIR/$category/$rel_dir_path"
     mkdir -p "$(dirname "$dest_dir")"
     mv "$STORE_DIR/$rel_dir_path" "$dest_dir"

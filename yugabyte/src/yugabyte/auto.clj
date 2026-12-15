@@ -853,11 +853,21 @@
             (ysqlsh test :-p port :-h (cn/ip node) :-c (str "GRANT CREATE ON TABLESPACE " tablespace-name "_2a TO jepsen;")))))))
 
   db/LogFiles
-  (log-files [_ _ _]
-    (concat [ce-master-logfile
-             ce-tserver-logfile]
-            (log-files-without-symlinks ce-master-log-dir)
-            (log-files-without-symlinks ce-tserver-log-dir))))
+  (log-files [_ test node]
+    ; EXPERIMENT ONLY (YQ-4942 S7): save this tserver's follower-read metrics
+    ; next to its logs. Jepsen collects logs before teardown, so it is still up.
+    (let [metrics (str dir "/consistent-prefix-metrics.json")]
+      (meh (c/su (c/exec :curl :-s :-o metrics
+                         (str "http://" (cn/ip node) ":9000/metrics?metrics="
+                              "consistent_prefix_successful_reads,"
+                              "consistent_prefix_failed_reads,"
+                              "consistent_prefix_read_requests,"
+                              "pgsql_consistent_prefix_read_rows"))))
+      (concat [ce-master-logfile
+               ce-tserver-logfile
+               metrics]
+              (log-files-without-symlinks ce-master-log-dir)
+              (log-files-without-symlinks ce-tserver-log-dir)))))
 
 (defn running-masters
   "Returns a list of nodes where master process is running."
